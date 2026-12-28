@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Kits site check</title>
+<style>body{font:16px system-ui,sans-serif;margin:24px;color:#111}#sum{font-size:22px;font-weight:700}li{font:13px ui-monospace,monospace}</style></head>
+<body><h1>Kits site check</h1>
+<p>Loads every kit picture once, straight from the network, with no retries. Each one must come back whole and match the copy it was made from.</p>
+<p id="sum">Starting...</p><p id="prog"></p><ol id="bad"></ol>
+<script>
+(async()=>{const sum=document.getElementById("sum"),prog=document.getElementById("prog"),bad=document.getElementById("bad");
+const t0=Date.now(),list=await (await fetch("manifest.json?t="+t0,{cache:"no-store"})).json();
+let i=0,done=0,okN=0,fails=[],bytes=0;
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+const one=async([p,size,sha])=>{let why="";try{const r=await fetch("/"+p+"?check="+t0,{cache:"no-store"});
+  if(r.status!==200)why="status "+r.status;else{const b=await r.arrayBuffer();bytes+=b.byteLength;if(b.byteLength!==size)why="size "+b.byteLength+" not "+size;
+  else if(hex(await crypto.subtle.digest("SHA-1",b))!==sha)why="content differs";}}catch(e){why="connection failed: "+(e&&e.message||e)}
+  done++;if(why){fails.push(p+": "+why);const li=document.createElement("li");li.textContent=p+": "+why;bad.appendChild(li)}else okN++;
+  prog.textContent=done+" of "+list.length+" checked";};
+const lane=async()=>{while(i<list.length)await one(list[i++])};
+await Promise.all([lane(),lane(),lane(),lane(),lane(),lane()]);
+const secs=((Date.now()-t0)/1000).toFixed(0);
+sum.textContent=(fails.length?"FAILED: ":"ALL GOOD: ")+okN+" of "+list.length+" loaded first try and match. "+fails.length+" failed. "+(bytes/1048576).toFixed(0)+" MB in "+secs+"s.";
+document.title=fails.length?"FAILED "+fails.length:"ALL GOOD "+okN;})();
+</script></body></html>
